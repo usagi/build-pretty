@@ -1,18 +1,20 @@
 [package]
 name = "build-pretty"
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.100.1"
 authors = ["USAGI.NETWORK / Usagi Ito <the@usagi.network>"]
-categories = ["development-tools::debugging"]
-description = "Pretty to your custom Build Script(build.sh) log displaying!"
+description = "Fast, zero-heavy-dep pretty task runner, log emitter, and Cargo 1.77+ directive helper for Rust build scripts (build.rs)."
 documentation = "https://docs.rs/build-pretty/"
-edition = "2021"
-keywords = ["build", "script", "custom", "pretty", "log"]
-license = "MIT"
 repository = "https://github.com/usagi/build-pretty"
-version = "1.0.0"
+readme = "README.md"
+license = "MIT"
+keywords = ["build", "script", "custom", "pretty", "log"]
+categories = ["development-tools::build-utils", "development-tools::debugging"]
+exclude = ["examples/*", ".github/*", "docs/*"]
 
 [dependencies]
-thiserror = "1.0.31"
-rust-i18n = "0.5.2"
-retrieve = "1.1.1"
-# for rust-i18n proc_macro
-lazy_static = "1.4.0"
+retrieve = "2.0.0"
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1,23 +1,17 @@
-use build_pretty::{
- build_pretty,
- CommandBuilder,
-};
+use build_pretty::{CommandBuilder, Theme, build_pretty};
 
-fn main()
-{
- build_pretty!()
-  .enque_command(
-   "Drink a cup of tea",
-   CommandBuilder::new_with_arg("echo", "🍵 Green!\n☕ Black!\n🧋 Bubbles!").into()
-  )
-  .enque_command(
-   "Eat a hotdog",
-   CommandBuilder::new_with_arg("echo", "🌭 Hotdog!\n♨️ Hot?\n🐕 Dog!\n🌶️ Hot?\n🐶 Dog?").into()
-  )
-  .enque_command("ls -l -a", CommandBuilder::new_with_args("ls", &["-l", "-a"]).into())
-  .enque_fn("Ofcourse Fn can be used", Box::new(|output|{ *output = "brabrabra\nmewmewmew\nnekonyankonyanko🐾".to_string(); Ok(()) }))
-  .enque_command(
-   "Sleep",
-   CommandBuilder::new_with_arg("echo", "😴 I'm sleee....\n💤...\n🛌....pyyyyy....").into()
-  );
+fn main() {
+	build_pretty!()
+		.with_theme(Theme::Box)
+		.export_git_info()
+		.add_command("Check rustc version", CommandBuilder::new_with_arg("rustc", "--version"), |step| {
+			step.watch("build.rs").hint("Ensure a Rust toolchain is installed via rustup")
+		})
+		.add_command("Check cargo version", CommandBuilder::new_with_arg("cargo", "--version"), |step| {
+			step.echo_cmd(true)
+		})
+		.enqueue_fn("Generate embedded constants", |output| {
+			*output = String::from("generated 3 constants\nall checks green 🐾");
+			Ok(())
+		});
 }

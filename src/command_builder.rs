@@ -1,49 +1,88 @@
-use super::*;
+//! Ergonomic fluent builder around [`std::process::Command`].
 
-pub struct CommandBuilder
-{
- c: Command
+use std::{
+	ffi::OsStr,
+	path::Path,
+	process::Command,
+};
+
+/// Fluent wrapper around [`std::process::Command`] for concise task registration in `build.rs`.
+#[derive(Debug)]
+pub struct CommandBuilder {
+	c: Command,
 }
 
-impl CommandBuilder
-{
- pub fn new<S: AsRef<str>>(command: S) -> Self
- {
-  Self {
-   c: Command::new(command.as_ref())
-  }
- }
+impl CommandBuilder {
+	/// Creates a new command builder for `program`.
+	#[must_use]
+	pub fn new<S: AsRef<OsStr>>(program: S) -> Self {
+		Self {
+			c: Command::new(program),
+		}
+	}
 
- pub fn new_with_args<S>(command: S, args: &[S]) -> Self
- where S: AsRef<str> + std::convert::AsRef<std::ffi::OsStr>
- {
-  let s = Self::new(command);
-  s.with_args(args)
- }
+	/// Creates a new command builder with an initial slice/collection of arguments.
+	#[must_use]
+	pub fn new_with_args<P, I, S>(program: P, args: I) -> Self
+	where
+		P: AsRef<OsStr>,
+		I: IntoIterator<Item = S>,
+		S: AsRef<OsStr>,
+	{
+		Self::new(program).with_args(args)
+	}
 
- pub fn with_args<S>(mut self, args: &[S]) -> Self
- where S: AsRef<str> + std::convert::AsRef<std::ffi::OsStr>
- {
-  self.c.args(args);
-  self
- }
+	/// Appends multiple arguments to the command.
+	#[must_use]
+	pub fn with_args<I, S>(mut self, args: I) -> Self
+	where
+		I: IntoIterator<Item = S>,
+		S: AsRef<OsStr>,
+	{
+		self.c.args(args);
+		self
+	}
 
- pub fn new_with_arg<S>(command: S, arg: S) -> Self
- where S: AsRef<str> + std::convert::AsRef<std::ffi::OsStr>
- {
-  let s = Self::new(command);
-  s.with_arg(arg)
- }
+	/// Creates a new command builder with a single argument.
+	#[must_use]
+	pub fn new_with_arg<P, S>(program: P, arg: S) -> Self
+	where
+		P: AsRef<OsStr>,
+		S: AsRef<OsStr>,
+	{
+		Self::new(program).with_arg(arg)
+	}
 
- pub fn with_arg<S>(mut self, arg: S) -> Self
- where S: AsRef<str> + std::convert::AsRef<std::ffi::OsStr>
- {
-  self.c.arg(arg);
-  self
- }
+	/// Appends a single argument to the command.
+	#[must_use]
+	pub fn with_arg<S: AsRef<OsStr>>(mut self, arg: S) -> Self {
+		self.c.arg(arg);
+		self
+	}
+
+	/// Sets the working directory for the child process.
+	#[must_use]
+	pub fn with_current_dir<P: AsRef<Path>>(mut self, dir: P) -> Self {
+		self.c.current_dir(dir);
+		self
+	}
+
+	/// Sets or overrides an environment variable for the child process.
+	#[must_use]
+	pub fn with_env<K: AsRef<OsStr>, V: AsRef<OsStr>>(mut self, key: K, val: V) -> Self {
+		self.c.env(key, val);
+		self
+	}
+
+	/// Consumes the builder and returns the inner [`std::process::Command`].
+	#[must_use]
+	pub fn into_command(self) -> Command {
+		self.c
+	}
 }
 
-impl Into<Command> for CommandBuilder
-{
- fn into(self) -> Command { self.c }
+impl From<CommandBuilder> for Command {
+	fn from(builder: CommandBuilder) -> Self {
+		builder.c
+	}
 }

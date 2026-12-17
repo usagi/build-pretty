@@ -1,73 +1,137 @@
-[![github]](https://github.com/usagi/build-pretty)&ensp;[![crates-io]](https://crates.io/crates/build-pretty)&ensp;[![docs-rs]](https://docs.rs/build-pretty)<br>
+[![github]](https://github.com/usagi/build-pretty)&ensp;[![crates-io]](https://crates.io/crates/build-pretty)&ensp;[![docs-rs]](https://docs.rs/build-pretty)&ensp;[![ci]](https://github.com/usagi/build-pretty/actions/workflows/ci.yml)
 
 [github]: https://img.shields.io/badge/github-8da0cb?style=for-the-badge&labelColor=555555&logo=github
 [crates-io]: https://img.shields.io/badge/crates.io-fc8d62?style=for-the-badge&labelColor=555555&logo=rust
-[docs-rs]: https://img.shields.io/badge/docs.rs-66c2a5?style=for-the-badge&labelColor=555555&logoColor=white&logo=data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDUxMiA1MTIiPjxwYXRoIGZpbGw9IiNmNWY1ZjUiIGQ9Ik00ODguNiAyNTAuMkwzOTIgMjE0VjEwNS41YzAtMTUtOS4zLTI4LjQtMjMuNC0zMy43bC0xMDAtMzcuNWMtOC4xLTMuMS0xNy4xLTMuMS0yNS4zIDBsLTEwMCAzNy41Yy0xNC4xIDUuMy0yMy40IDE4LjctMjMuNCAzMy43VjIxNGwtOTYuNiAzNi4yQzkuMyAyNTUuNSAwIDI2OC45IDAgMjgzLjlWMzk0YzAgMTMuNiA3LjcgMjYuMSAxOS45IDMyLjJsMTAwIDUwYzEwLjEgNS4xIDIyLjEgNS4xIDMyLjIgMGwxMDMuOS01MiAxMDMuOSA1MmMxMC4xIDUuMSAyMi4xIDUuMSAzMi4yIDBsMTAwLTUwYzEyLjItNi4xIDE5LjktMTguNiAxOS45LTMyLjJWMjgzLjljMC0xNS05LjMtMjguNC0yMy40LTMzLjd6TTM1OCAyMTQuOGwtODUgMzEuOXYtNjguMmw4NS0zN3Y3My4zek0xNTQgMTA0LjFsMTAyLTM4LjIgMTAyIDM4LjJ2LjZsLTEwMiA0MS40LTEwMi00MS40di0uNnptODQgMjkxLjFsLTg1IDQyLjV2LTc5LjFsODUtMzguOHY3NS40em0wLTExMmwtMTAyIDQxLjQtMTAyLTQxLjR2LS42bDEwMi0zOC4yIDEwMiAzOC4ydi42em0yNDAgMTEybC04NSA0Mi41di03OS4xbDg1LTM4Ljh2NzUuNHptMC0xMTJsLTEwMiA0MS40LTEwMi00MS40di0uNmwxMDItMzguMiAxMDIgMzguMnYuNnoiPjwvcGF0aD48L3N2Zz4K
+[docs-rs]: https://img.shields.io/badge/docs.rs-66c2a5?style=for-the-badge&labelColor=555555&logo=docs.rs
+[ci]: https://img.shields.io/github/actions/workflow/status/usagi/build-pretty/ci.yml?style=for-the-badge&labelColor=555555&logo=githubactions&label=CI
 
-<img src="https://imgur.com/yZIc3WP.png" alt="image1">
+**English** | [日本語 (README.ja.md)](https://github.com/usagi/build-pretty/blob/master/README.ja.md)
 
-# build-pretty
+# `build-pretty`
 
-This lib crate is one of workarround solution for log displaying of [Build Scripts]() issue such as [rust-lang/cargo#985]().
+**Ever put `println!("compiling shaders...");` inside `build.rs`, ran `cargo build`, stared at an empty terminal, and ended up in the 12-year-old rabbit hole of [rust-lang/cargo#985](https://github.com/rust-lang/cargo/issues/985)?**
 
-[Build Scripts]: https://doc.rust-lang.org/cargo/reference/build-scripts.html
-[rust-lang/cargo#985]: https://github.com/rust-lang/cargo/issues/985
+`build-pretty` channels Cargo 1.77+'s `cargo::warning=` and `cargo::error=` protocol to turn your `build.rs` into a **zero-bloat mini-build-system, TUI dashboard, and incremental task cacher**.
 
-## Usage
+- **~1 second clean compile** in `[build-dependencies]` (`0` `syn` / `serde` / `regex` / `thiserror` transitive dependencies).
+- **3 visual personalities**: `Theme::Box` (crisp TUI dashboard), `Theme::Kawaii` (localized `en` / `ja` emoji tree), and `Theme::Minimal` (plain CI logs).
+- **Quiet-by-default mode (`.quiet_unless_error()`)** for published crates: **0 yellow lines** when everything succeeds, **full TUI report + `$ command` + `💡 Hint`** the instant a build step fails.
+- **Pocket `make` / `ninja` (`.watch(...).generates(...)`)**: skips unchanged slow external commands in `0ms` via built-in 64-bit FNV-1a content hashing.
 
-1. Add `build-pretty` dependency in `[build-dependencies]` of your project's `Cargo.toml`
+![build-pretty v2.0 terminal themes showcase](docs/themes_showcase.png)
+
+---
+
+## 30-Second Taste Test
 
 ```toml
 [package]
-...
+name = "my-engine"
+version = "0.4.0"
+edition = "2024"
 build = "build.rs"
-...
+
 [build-dependencies]
-build-pretty = "*"
+build-pretty = "2.0"
 ```
 
-2. Write your `build.rs` with `build-pretty`:
-
 ```rust
-use build_pretty::{
- build_pretty,
- CommandBuilder
-};
+// build.rs
+use std::{env, path::PathBuf};
+use build_pretty::{CommandBuilder, Theme, build_pretty, rustc_check_cfg};
 
-fn main()
-{
- build_pretty!()
-  .enque_command("Drink a cup of tea", CommandBuilder::new_with_arg("echo", "🍵 Green!\n☕ Black!\n🧋 Bubbles!").into())
-  .enque_command("Eat a hotdog", CommandBuilder::new_with_arg("echo", "🌭 Hotdog!\n♨️ Hot?\n🐕 Dog!\n🌶️ Hot?\n🐶 Dog?").into())
-  .enque_command("ls -l -a", CommandBuilder::new_with_args("ls", &["-l", "-a"]).into())
-  .enque_fn("Ofcourse Fn can be used", Box::new(|output|{ *output = "brabrabra\nmewmewmew\nnekonyankonyanko🐾".to_string(); Ok(()) }))
-  .enque_command("Sleep", CommandBuilder::new_with_arg("echo", "😴 I'm sleee....\n💤...\n🛌....pyyyyy....").into());
+fn main() {
+	rustc_check_cfg("cfg(has_bundled_shaders)");
+	let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
+
+	build_pretty!()
+		.with_theme(Theme::Box)       // Theme::Box | Theme::Kawaii (default) | Theme::Minimal
+		// .quiet_unless_error()      // <- Quiet-by-default mode for crates.io libraries!
+		.export_git_info()            // -> env!("BUILD_GIT_HASH"), env!("BUILD_GIT_BRANCH"), env!("BUILD_GIT_DIRTY")
+		.add_command(
+			"Compile WGSL shaders",
+			CommandBuilder::new_with_args("slangc", ["shaders/main.slang", "-o", out_dir.join("main.spv").to_str().unwrap()]),
+			|step| {
+				step.watch("shaders/")                       // auto `cargo::rerun-if-changed=` + FNV-1a cache
+					.generates(out_dir.join("main.spv"))     // 0ms skip when shaders haven't changed!
+					.hint("Install Shader Slang (`winget install ShaderSlang.Slang` or `brew install shader-slang`)")
+			},
+		)
+		.enqueue_fn("Generate lookup tables", |log| {
+			*log = String::from("generated 256 entries");
+			Ok(())
+		});
 }
 ```
 
-and then:
+*(No need to call `.invoke()` at the end unless you want the `PipelineReport` — `Drop` runs queued tasks automatically when `build_pretty!()` goes out of scope.)*
 
-<img src="https://imgur.com/yZIc3WP.png" alt="image1">
+---
 
-## Examples:
+## Four Ways to Use It
 
-- [examples/might_be_complete/](examples/might_be_complete/)
-- [examples/might_be_safe_panic/](examples/might_be_safe_panic/)
+### 1. The TUI Dashboard (`Theme::Box`) — For App & Game Workspaces
 
-## Features:
+When your workspace `build.rs` compiles shaders, protobufs, C or C++ kernels, or frontend assets, watching a blank `Compiling my-app v0.1.0 (build.rs)` spinner is painful. `Theme::Box` gives every step a live stopwatch, captured `stdout`/`stderr`, and a clean summary footer.
 
-- `std::process::Command` runner with STDOUT/STRERR log capturing!
-- `Fn` runner with `String` output capturing!
-- `cargo_warning_ln!` macro, it's also to Build Script version `println!`.
-- runtime message customize feature. on/off, change message detail as your like with easy template keywords.
-- i18n subsystem support. (using [rust-i18n](https://crates.io/crates/rust-i18n))
-  - Currently supported: en ja
-  - Welcome your additional language support PR!😆
+### 2. Quiet-by-Default Mode (`.quiet_unless_error()`) — For Published Libraries
 
-## LICENSE
+Library authors avoid `cargo::warning=` because nobody wants yellow `warning:` spam in downstream users' terminals when everything works.
+
+Call `.quiet_unless_error()` (`Verbosity::OnError`):
+- **Green build**: buffers everything in memory and discards it at exit. **Zero warnings emitted.**
+- **Broken build** (e.g. a contributor is missing `protoc`, `cmake`, or `clang`): flushes the **entire buffered task history**, echoes the exact failed `$ command args...`, prints your `.hint(...)`, and finishes with Cargo 1.77+'s native `cargo::error=`.
+- Need to peek at a green build locally without editing `build.rs`? Run `BUILD_PRETTY_VERBOSE=1 cargo build`.
+
+### 3. The Pocket `make` / `ninja` (`.watch(...)` + `.generates(...)`)
+
+Cargo re-runs the **entire** `build.rs` whenever *any* watched file or env var changes. Attaching `.watch("shaders/")` and `.generates(out_file)` to an expensive step computes a deterministic 64-bit FNV-1a hash of the watched files/directories into `OUT_DIR/.build-pretty-cache`:
+- Unchanged inputs + existing output file → **child process isn't even spawned (`⏭ cached · 0ms`)**.
+- Edited file or deleted output → automatically re-runs and updates the stamp.
+
+### 4. Classic `Theme::Kawaii` (`"en"` / `"ja"`) & `Theme::Minimal` (CI)
+
+- `build_pretty!()` or `build_pretty!("ja")` gives you the classic expressive emoji tree (`🚧`, `➕`, `💚 Succeeded! 🎉` / `💚 成功です! 🎉`) — because finishing a gnarly native build deserves a little celebration.
+- Running in CI or prefer plain ASCII? Set `.with_theme(Theme::Minimal)` or `BUILD_PRETTY_THEME=minimal` in your CI environment:
+  ```text
+  [build-pretty] my-engine v0.4.0 (release)
+    [1/2] Compile WGSL shaders ... skipped (cached · inputs unchanged)
+    [2/2] Generate lookup tables ... ok (0ms)
+      | generated 256 entries
+  [build-pretty] 1 succeeded, 1 skipped (0ms)
+  ```
+
+---
+
+## Handy `build.rs` One-Liners Included
+
+Since `build-pretty` is already in `[build-dependencies]`, it bundles the boilerplate you end up rewriting in every `build.rs`:
+
+| Helper | What it does |
+| --- | --- |
+| `BuildContext::from_env()` | Typed struct for `out_dir`, `manifest_dir`, `profile`, `target`, `host`, `target_os`, `target_arch`, `opt_level`, `num_jobs`, and `is_cross_compiling()`. |
+| `.export_git_info()` / `export_git_info()` | Injects `BUILD_GIT_HASH`, `BUILD_GIT_BRANCH`, and `BUILD_GIT_DIRTY` via `cargo::rustc-env=` + `.git/HEAD` watch (gracefully falls back to `"unknown"` in `.crate` tarballs without `.git`). |
+| `.export_build_info()` / `export_build_info()` | Injects `BUILD_PROFILE`, `BUILD_TARGET`, `BUILD_HOST`, `BUILD_OPT_LEVEL`, and `BUILD_RUSTC_VERSION`. |
+| `cargo_warning_ln!(...)` / `cargo_error_ln!(...)` | Multi-line-safe `cargo::warning=` (`println!` for `build.rs`) and `cargo::error=` macros. |
+| `rerun_if_changed`, `rerun_if_env_changed`, `rustc_cfg`, `rustc_check_cfg`, `rustc_env`, `rustc_link_lib`, `rustc_link_search` | Clean Cargo 1.77+ / Rust 2024 `check-cfg`-ready directive functions. |
+
+### Environment Variable Overrides (Zero Code Changes)
+
+- `BUILD_PRETTY_THEME=kawaii|box|minimal` — Override visual theme at build time.
+- `BUILD_PRETTY_VERBOSE=1` — Force full dashboard output even when `.quiet_unless_error()` is set.
+- `BUILD_PRETTY_QUIET=1` — Switch `Verbosity::Always` into `Verbosity::OnError` (silent unless a step fails).
+
+---
+
+## Examples
+
+- [`examples/might_be_complete/`](examples/might_be_complete/) — `Theme::Box` + `.export_git_info()` + `.watch(...)` pipeline
+- [`examples/might_be_safe_panic/`](examples/might_be_safe_panic/) — `.quiet_unless_error()` bursting out full diagnostics + `💡 Hint` on failure
+
+## License
 
 - [MIT](LICENSE.md)
 
 ## Author
 
-- USAGI.NETWORK / Usagi Ito <https://github.com/usagi/>
+- USAGI.NETWORK / Usagi Ito <https://usagi.network/>
